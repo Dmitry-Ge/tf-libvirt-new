@@ -1,55 +1,59 @@
 #cloud-config
 
+timezone: Europe/Moscow
+
 users:
+  - default
   - name: support
     gecos: Support Team
-    lock-passwd: false
+    groups: [adm, sudo, systemd-journal]
     shell: /bin/bash
+    homedir: /home/support
+    no_create_home: false
+    lock_passwd: false
     sudo: ALL=(ALL) NOPASSWD:ALL
     passwd: ${password}
     ssh_authorized_keys:
       - ${ssh-public-key}
 
-# mkpasswd --method=SHA-512 --rounds=4096
+ssh_pwauth: true
 
-# Enable cloud-init modules
-cloud_config_modules:
-  - resolv_conf
-  - runcmd
-  - timezone
-  - package-update-upgrade-install
-
-timezone: Europe/Moscow
-
-# manage_resolv_conf: true
-
-# resolv_conf:
-#   nameservers: ['192.168.109.3']
-
-# Update/Upgrade & Reboot if necessary
-package_update: false
+package_update: true
 package_upgrade: false
-package_reboot_if_required: true
 
 packages:
 %{ for pkg in packages ~}
   - ${pkg}
 %{ endfor ~}
-# - git
-# - qemu-guest-agent
-# - wireless-regdb  # fix bug with regulatory.db
 
-# кусок от RedHat-based образа
-# runcmd:
-#  - set enforce 0 sestatus
-#  - sed -i 's/SELINUX=enforcing/SELINUX=disabled/g' /etc/sysconfig/selinux
-#  - yum -y remove cloud-init
-#  - systemctl enable qemu-guest-agent.service && systemctl start qemu-guest-agent.service
+write_files:
+  - path: /etc/modprobe.d/blacklist-wifi.conf
+    content: |
+      blacklist cfg80211
+  - path: /etc/systemd/system/systemd-networkd-wait-online.service.d/override.conf
+    content: |
+      [Service]
+      ExecStart=
+      ExecStart=/lib/systemd/systemd-networkd-wait-online --any --timeout=5
+
 bootcmd:
-  - echo "UMASK 027" >> /etc/login.defs
+  - sed -i 's/^UMASK.*/UMASK\t\t027/' /etc/login.defs
+  - mkdir -p /etc/systemd/system/systemd-networkd-wait-online.service.d
+  - printf "[Service]\nExecStart=\nExecStart=/lib/systemd/systemd-networkd-wait-online --any --timeout=5\n" > /etc/systemd/system/systemd-networkd-wait-online.service.d/override.conf
+  - systemctl daemon-reload
 
-# Configure where output will go
+runcmd:
+  - systemctl enable --now qemu-guest-agent
+  - chown -R support:support /home/support
+
+power_state:
+  delay: now
+  mode: reboot
+  message: "Rebooting after cloud-init setup"
+  timeout: 30
+
 output:
   all: ">> /var/log/cloud-init.log"
 
 final_message: "The system is finally up, after $UPTIME seconds"
+

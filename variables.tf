@@ -41,5 +41,5 @@ variable "disk_size" {
 variable "username" {
   description = "Username of local user"
   type        = string
-  default     = "dmitryg"
+  default     = "support"
 }
