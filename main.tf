@@ -27,43 +27,7 @@ resource "libvirt_volume" "this" {
 
 }
 
-# resource "libvirt_volume" "base_debian12" {
-#   name   = "debian-12-generic-amd64.qcow2"
-#   pool   = "default"
-#   # format = "qcow2"
-#   create = {
-#     content = {
-#       url = "file:///var/lib/libvirt/images/debian-12-generic-amd64.qcow2"
-#     }
-#   }
-# }
-
-# resource "libvirt_volume" "this" {
-#   for_each = var.servers
-
-#   name     = "${each.value.name}-disk.qcow2"
-#   pool     = "default"
-#   capacity = var.disk_size * 1024 * 1024 * 1024
-
-#   target = {
-#     format = {
-#       type = "qcow2"
-#     }
-#     permissions = {
-#       owner = "64055"
-#       group = "109"
-#       mode  = "0640"
-#     }
-#   }
-
-#   backing_store = {
-#     path = "/var/lib/libvirt/images/debian-12-generic-amd64.qcow2"
-#     format = {
-#       type = "qcow2"
-#     }
-#   }
-# }
-
+// Нам приходится так ресайзить диск, потому что иначе cloud образ не меняется
 resource "terraform_data" "resize_disk" {
   depends_on = [libvirt_volume.this]
 
